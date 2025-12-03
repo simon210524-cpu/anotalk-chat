@@ -1,120 +1,222 @@
 <!DOCTYPE html>
 <html lang="hu">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Kétfős Chat</title>
-    <script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
-    <style>
-        * { margin: 0; padding: 0; box-sizing: border-box; }
-        body { 
-            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            height: 100vh; display: flex; justify-content: center; align-items: center;
-        }
-        .container { 
-            background: white; border-radius: 20px; padding: 30px; max-width: 500px; width: 90%; 
-            box-shadow: 0 20px 40px rgba(0,0,0,0.1);
-        }
-        h1 { text-align: center; color: #333; margin-bottom: 20px; }
-        #waiting { text-align: center; color: #666; font-size: 18px; animation: pulse 2s infinite; }
-        @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
-        #chat { display: none; }
-        #messages { height: 400px; overflow-y: auto; border: 2px solid #eee; border-radius: 15px; padding: 20px; background: #fafafa; margin-bottom: 20px; }
-        .message { margin-bottom: 15px; }
-        .message strong { color: #667eea; }
-        .system { color: #888; font-style: italic; }
-        #inputContainer { display: flex; gap: 10px; }
-        #messageInput { flex: 1; padding: 15px; border: 2px solid #eee; border-radius: 25px; font-size: 16px; outline: none; }
-        #messageInput:focus { border-color: #667eea; }
-        #sendBtn { padding: 15px 25px; background: #667eea; color: white; border: none; border-radius: 25px; cursor: pointer; font-size: 16px; font-weight: bold; }
-        #sendBtn:hover { background: #5a67d8; }
-        #status { font-size: 12px; color: #999; margin-top: 10px; }
-        @media (max-width: 600px) { .container { padding: 20px; margin: 10px; } #messages { height: 300px; } }
-    </style>
+  <meta charset="UTF-8" />
+  <title>Kétfős privát chat</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <!-- PeerJS CDN -->
+  <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: linear-gradient(135deg, #667eea, #764ba2);
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 16px;
+    }
+    .wrap {
+      background: #fff;
+      border-radius: 16px;
+      padding: 20px;
+      max-width: 480px;
+      width: 100%;
+      box-shadow: 0 12px 30px rgba(0,0,0,0.2);
+    }
+    h1 {
+      text-align: center;
+      margin-bottom: 10px;
+      font-size: 22px;
+    }
+    #status {
+      text-align: center;
+      font-size: 14px;
+      color: #666;
+      margin-bottom: 10px;
+    }
+    #myIdBox, #friendBox {
+      background: #f5f5f5;
+      padding: 10px;
+      border-radius: 8px;
+      margin-bottom: 10px;
+      font-size: 14px;
+      word-break: break-all;
+    }
+    label {
+      display: block;
+      font-size: 14px;
+      margin-bottom: 4px;
+    }
+    input[type="text"] {
+      width: 100%;
+      padding: 8px 10px;
+      border-radius: 6px;
+      border: 1px solid #ccc;
+      margin-bottom: 8px;
+      font-size: 14px;
+    }
+    button {
+      padding: 8px 14px;
+      border-radius: 6px;
+      border: none;
+      background: #667eea;
+      color: #fff;
+      font-size: 14px;
+      cursor: pointer;
+    }
+    button:disabled {
+      background: #999;
+      cursor: default;
+    }
+    #messages {
+      border: 1px solid #eee;
+      border-radius: 8px;
+      padding: 10px;
+      height: 260px;
+      overflow-y: auto;
+      font-size: 14px;
+      margin-top: 10px;
+      margin-bottom: 10px;
+      background: #fafafa;
+    }
+    .msg { margin-bottom: 6px; }
+    .me strong { color: #2b6cb0; }
+    .them strong { color: #d53f8c; }
+    .sys { color: #666; font-style: italic; }
+    #inputRow {
+      display: flex;
+      gap: 6px;
+      margin-top: 4px;
+    }
+    #text {
+      flex: 1;
+      padding: 8px 10px;
+      border-radius: 6px;
+      border: 1px solid #ccc;
+      font-size: 14px;
+    }
+  </style>
 </head>
 <body>
-    <div class="container">
-        <h1>💬 Kétfős Chat</h1>
-        <div id="waiting">
-            <div>🔄 Csatlakozás a szerverhez...</div>
-            <div id="status"></div>
-        </div>
-        <div id="chat">
-            <div id="messages"></div>
-            <div id="inputContainer">
-                <input id="messageInput" type="text" placeholder="Írd ide az üzeneted..." autocomplete="off">
-                <button id="sendBtn">Küldés ➤</button>
-            </div>
-        </div>
+  <div class="wrap">
+    <h1>💬 Kétfős privát chat</h1>
+    <div id="status">Kapcsolódás a PeerJS szerverhez...</div>
+
+    <div id="myIdBox">
+      Saját azonosítód: <span id="myId">–</span>
+      <br />Ezt **küldd el a barátodnak**, vagy használd a lenti linket.
     </div>
 
-    <script>
-        // MŰKÖDŐ INGYENES P2P SERVER
-        const socket = io('wss://chat-proxy.glitch.me');
-        
-        const waitingDiv = document.getElementById('waiting');
-        const statusDiv = document.getElementById('status');
-        const chatDiv = document.getElementById('chat');
-        const messagesDiv = document.getElementById('messages');
-        const messageInput = document.getElementById('messageInput');
-        const sendBtn = document.getElementById('sendBtn');
+    <div id="friendBox">
+      <label>Barát azonosítója (amit ő küld neked):</label>
+      <input id="friendInput" type="text" placeholder="Ide írd be a barát ID-ját" />
+      <button id="connectBtn">Csatlakozás ehhez az ID-hoz</button>
+    </div>
 
-        let currentRoom = null;
-        const roomId = location.hash.slice(1) || Math.random().toString(36).substr(2, 9);
-        const fullUrl = `${location.origin}${location.pathname}#${roomId}`;
+    <div id="messages"></div>
 
-        socket.on('connect', () => {
-            statusDiv.textContent = `✅ Csatlakozva! Szoba: ${roomId.slice(0,6)}`;
-            socket.emit('join', roomId);
-        });
+    <div id="inputRow">
+      <input id="text" type="text" placeholder="Írd ide az üzeneted..." />
+      <button id="sendBtn" disabled>Küldés</button>
+    </div>
+  </div>
 
-        socket.on('waiting', (count) => {
-            waitingDiv.innerHTML = `
-                <div>👥 Várakozás partnerre... (${count}/2)</div>
-                <div style="font-size: 14px; opacity: 0.7;">${fullUrl}</div>
-            `;
-        });
+  <script>
+    // PeerJS objektum (PeerServer Cloud-hoz csatlakozik automatikusan)
+    const peer = new Peer();
 
-        socket.on('chat_start', (partnerId) => {
-            waitingDiv.style.display = 'none';
-            chatDiv.style.display = 'block';
-            addMessage('✅ Csatlakoztál! Kezdheted a beszélgetést.', 'system');
-        });
+    const statusEl = document.getElementById("status");
+    const myIdEl = document.getElementById("myId");
+    const friendInput = document.getElementById("friendInput");
+    const connectBtn = document.getElementById("connectBtn");
+    const messagesEl = document.getElementById("messages");
+    const textEl = document.getElementById("text");
+    const sendBtn = document.getElementById("sendBtn");
 
-        socket.on('message', (data) => {
-            addMessage(data.message, 'partner');
-        });
+    let conn = null;
 
-        socket.on('partner_left', () => {
-            addMessage('❌ Partner kilépett. Újra várakozol...', 'system');
-            chatDiv.style.display = 'none';
-            waitingDiv.style.display = 'block';
-        });
+    function addMsg(text, type) {
+      const div = document.createElement("div");
+      div.className = "msg " + type;
+      if (type === "me") {
+        div.innerHTML = "<strong>Te:</strong> " + text;
+      } else if (type === "them") {
+        div.innerHTML = "<strong>Barát:</strong> " + text;
+      } else {
+        div.classList.add("sys");
+        div.textContent = text;
+      }
+      messagesEl.appendChild(div);
+      messagesEl.scrollTop = messagesEl.scrollHeight;
+    }
 
-        sendBtn.onclick = sendMessage;
-        messageInput.addEventListener('keypress', (e) => {
-            if (e.key === 'Enter') sendMessage();
-        });
+    // Ha kész a saját ID
+    peer.on("open", (id) => {
+      myIdEl.textContent = id;
+      statusEl.textContent = "Másold ki ezt az azonosítót, és küldd el a barátodnak.";
+    });
 
-        function sendMessage() {
-            const msg = messageInput.value.trim();
-            if (msg) {
-                socket.emit('message', { roomId, message: msg });
-                addMessage(msg, 'self');
-                messageInput.value = '';
-            }
-        }
+    // Ha valaki kapcsolódik hozzád
+    peer.on("connection", (c) => {
+      if (conn) {
+        c.close();
+        return;
+      }
+      conn = c;
+      setupConnection();
+    });
 
-        function addMessage(text, type) {
-            const div = document.createElement('div');
-            div.className = `message ${type}`;
-            div.innerHTML = type === 'self' ? `<strong>Te:</strong> ${text}` : 
-                          type === 'system' ? `<strong>${text}</strong>` : 
-                          `<strong>Partner:</strong> ${text}`;
-            messagesDiv.appendChild(div);
-            messagesDiv.scrollTop = messagesDiv.scrollHeight;
-        }
-    </script>
+    // Ha te csatlakozol a baráthoz
+    connectBtn.onclick = () => {
+      const friendId = friendInput.value.trim();
+      if (!friendId) return;
+      if (conn) {
+        conn.close();
+      }
+      conn = peer.connect(friendId);
+      setupConnection(true);
+    };
+
+    function setupConnection(initiator = false) {
+      statusEl.textContent = "Kapcsolódva! Most már küldhettek üzeneteket.";
+      sendBtn.disabled = false;
+
+      addMsg(
+        initiator
+          ? "Kapcsolódtál a barátodhoz."
+          : "A barátod kapcsolódott hozzád.",
+        "sys"
+      );
+
+      conn.on("data", (data) => {
+        addMsg(String(data), "them");
+      });
+
+      conn.on("close", () => {
+        addMsg("A kapcsolat megszakadt.", "sys");
+        sendBtn.disabled = true;
+      });
+    }
+
+    // Üzenet küldése
+    sendBtn.onclick = () => {
+      const text = textEl.value.trim();
+      if (!text || !conn || conn.open === false) return;
+      conn.send(text);
+      addMsg(text, "me");
+      textEl.value = "";
+    };
+
+    textEl.addEventListener("keypress", (e) => {
+      if (e.key === "Enter") sendBtn.onclick();
+    });
+
+    peer.on("error", (err) => {
+      console.error(err);
+      statusEl.textContent = "Hiba: " + err.type;
+    });
+  </script>
 </body>
 </html>
