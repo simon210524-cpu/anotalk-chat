@@ -2,157 +2,152 @@
 <html lang="hu">
 <head>
   <meta charset="UTF-8" />
-  <title>Kétfős privát chat (PeerJS)</title>
+  <title>Anotalk-szerű kétfős chat</title>
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
+  <!-- Socket.io kliens -->
+  <script src="https://cdn.socket.io/4.8.1/socket.io.min.js"></script>
   <style>
-    * { box-sizing:border-box; margin:0; padding:0; }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
-      font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
-      background:linear-gradient(135deg,#667eea,#764ba2);
-      min-height:100vh; display:flex; justify-content:center; align-items:center; padding:16px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: linear-gradient(135deg,#667eea,#764ba2);
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 16px;
     }
-    .box {
-      background:#fff; border-radius:16px; padding:18px; width:100%; max-width:460px;
-      box-shadow:0 12px 30px rgba(0,0,0,0.2);
+    .card {
+      background: #fff;
+      border-radius: 16px;
+      padding: 20px;
+      max-width: 480px;
+      width: 100%;
+      box-shadow: 0 16px 32px rgba(0,0,0,0.25);
     }
-    h1 { font-size:20px; text-align:center; margin-bottom:8px; }
-    #status { text-align:center; font-size:14px; color:#555; margin-bottom:8px; }
-    #myIdBox {
-      background:#f5f5f5; padding:8px; border-radius:8px; font-size:13px;
-      margin-bottom:8px; word-break:break-all;
-    }
-    label { font-size:13px; margin-bottom:3px; display:block; }
-    input[type="text"] {
-      width:100%; padding:7px 9px; border-radius:6px; border:1px solid #ccc;
-      font-size:13px; margin-bottom:6px;
-    }
-    button {
-      padding:7px 12px; border-radius:6px; border:none; background:#667eea;
-      color:#fff; font-size:13px; cursor:pointer;
-    }
-    button:disabled { background:#999; cursor:default; }
+    h1 { text-align:center; font-size:22px; margin-bottom:8px; }
+    #status { text-align:center; font-size:14px; color:#555; margin-bottom:10px; }
+    #waiting { text-align:center; font-size:16px; margin-bottom:10px; }
+    #chat { display:none; }
     #messages {
-      margin-top:8px; margin-bottom:8px; height:230px; overflow-y:auto;
-      border-radius:8px; border:1px solid #eee; padding:8px; font-size:13px; background:#fafafa;
+      border:1px solid #eee;
+      border-radius:10px;
+      background:#fafafa;
+      padding:10px;
+      height:260px;
+      overflow-y:auto;
+      font-size:14px;
+      margin-bottom:10px;
     }
-    .msg { margin-bottom:5px; }
+    .msg { margin-bottom:6px; }
     .me strong { color:#2b6cb0; }
     .them strong { color:#d53f8c; }
     .sys { color:#666; font-style:italic; }
     #row { display:flex; gap:6px; }
-    #text { flex:1; padding:7px 9px; border-radius:6px; border:1px solid #ccc; font-size:13px; }
+    #text {
+      flex:1;
+      padding:8px 10px;
+      border-radius:8px;
+      border:1px solid #ccc;
+      font-size:14px;
+    }
+    button {
+      padding:8px 12px;
+      border-radius:8px;
+      border:none;
+      background:#667eea;
+      color:#fff;
+      font-size:14px;
+      cursor:pointer;
+    }
+    button:disabled { background:#999; cursor:default; }
   </style>
 </head>
 <body>
-  <div class="box">
-    <h1>💬 Kétfős privát chat</h1>
-    <div id="status">Kapcsolódás a PeerJS szerverhez...</div>
+  <div class="card">
+    <h1>💬 Anonim kétfős chat</h1>
+    <div id="status">Kapcsolódás a szerverhez...</div>
 
-    <div id="myIdBox">
-      Saját azonosítód: <span id="myId">–</span><br />
-      Ezt az ID-t küldd el a barátodnak.
+    <div id="waiting" style="display:none;">
+      Várakozás egy partnerre...
     </div>
 
-    <div>
-      <label>Barát azonosítója:</label>
-      <input id="friend" type="text" placeholder="Ide írd a barát ID-ját" />
-      <button id="connectBtn">Csatlakozás</button>
-    </div>
-
-    <div id="messages"></div>
-
-    <div id="row">
-      <input id="text" type="text" placeholder="Üzenet..." />
-      <button id="sendBtn" disabled>Küldés</button>
+    <div id="chat">
+      <div id="messages"></div>
+      <div id="row">
+        <input id="text" type="text" placeholder="Írd ide az üzeneted..." />
+        <button id="sendBtn" disabled>Küldés</button>
+      </div>
     </div>
   </div>
 
   <script>
-    const peer = new Peer(); // PeerJS cloud
+    // IDE csatlakozik: Renderes Socket.io szerver
+    const socket = io("https://anotalk-server.onrender.com");
+
     const statusEl = document.getElementById("status");
-    const myIdEl = document.getElementById("myId");
-    const friendEl = document.getElementById("friend");
-    const connectBtn = document.getElementById("connectBtn");
+    const waitingEl = document.getElementById("waiting");
+    const chatEl = document.getElementById("chat");
     const messagesEl = document.getElementById("messages");
     const textEl = document.getElementById("text");
     const sendBtn = document.getElementById("sendBtn");
 
-    let conn = null;
+    let roomId = null;
 
     function addMsg(text, type) {
       const d = document.createElement("div");
       d.className = "msg " + type;
       if (type === "me") d.innerHTML = "<strong>Te:</strong> " + text;
-      else if (type === "them") d.innerHTML = "<strong>Barát:</strong> " + text;
+      else if (type === "them") d.innerHTML = "<strong>Partner:</strong> " + text;
       else { d.classList.add("sys"); d.textContent = text; }
       messagesEl.appendChild(d);
       messagesEl.scrollTop = messagesEl.scrollHeight;
     }
 
-    peer.on("open", id => {
-      myIdEl.textContent = id;
-      statusEl.textContent = "Másold ki ezt az ID-t, és küldd el a barátodnak.";
+    // kapcsolódás a szerverhez
+    socket.on("connect", () => {
+      statusEl.textContent = "Csatlakozva a szerverhez. Párosítás...";
     });
 
-    // ha valaki hozzád csatlakozik
-    peer.on("connection", c => {
-      if (conn) { c.close(); return; }
-      conn = c;
-      setupConn(false);
+    socket.on("disconnect", () => {
+      statusEl.textContent = "Kapcsolat megszakadt a szerverrel.";
+      sendBtn.disabled = true;
     });
 
-    // te csatlakozol a baráthoz
-    connectBtn.onclick = () => {
-      const fid = friendEl.value.trim();
-      if (!fid) return;
-      conn = peer.connect(fid);
-      setupConn(true);
-    };
+    // ha nincs még másik, várunk
+    socket.on("waiting", () => {
+      waitingEl.style.display = "block";
+      chatEl.style.display = "none";
+      statusEl.textContent = "Jelenleg egyedül vagy, várakozás partnerre.";
+    });
 
-    function setupConn(initiator) {
-      addMsg(
-        initiator ? "Csatlakozás kezdeményezve..." : "A barátod csatlakozott hozzád.",
-        "sys"
-      );
+    // ha párt találunk
+    socket.on("match", (data) => {
+      roomId = data.roomId;
+      waitingEl.style.display = "none";
+      chatEl.style.display = "block";
+      sendBtn.disabled = false;
+      statusEl.textContent = "Párosítva! Most már beszélgethettek.";
+      addMsg("Párosítva egy partnerrel. Jó beszélgetést!", "sys");
+    });
 
-      conn.on("open", () => {
-        statusEl.textContent = "Kapcsolódva. Most már küldhettek üzeneteket.";
-        sendBtn.disabled = false;
-        addMsg("A kapcsolat megnyílt.", "sys");
-      });
+    // partner üzenete
+    socket.on("message", ({ text }) => {
+      addMsg(text, "them");
+    });
 
-      conn.on("data", data => {
-        addMsg(String(data), "them");
-      });
-
-      conn.on("close", () => {
-        sendBtn.disabled = true;
-        addMsg("A kapcsolat megszakadt.", "sys");
-      });
-
-      conn.on("error", err => {
-        addMsg("Hiba: " + err, "sys");
-      });
-    }
-
+    // üzenet küldése
     sendBtn.onclick = () => {
-      const txt = textEl.value.trim();
-      if (!txt || !conn || !conn.open) return;
-      conn.send(txt);
-      addMsg(txt, "me");
+      const t = textEl.value.trim();
+      if (!t || !roomId) return;
+      socket.emit("message", { roomId, text: t });
+      addMsg(t, "me");
       textEl.value = "";
     };
 
-    textEl.addEventListener("keypress", e => {
+    textEl.addEventListener("keypress", (e) => {
       if (e.key === "Enter") sendBtn.onclick();
-    });
-
-    peer.on("error", err => {
-      console.error(err);
-      statusEl.textContent = "Peer hiba: " + err.type;
     });
   </script>
 </body>
 </html>
-
