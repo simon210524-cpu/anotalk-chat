@@ -2,134 +2,77 @@
 <html lang="hu">
 <head>
   <meta charset="UTF-8" />
-  <title>Kétfős privát chat</title>
+  <title>Kétfős privát chat (PeerJS)</title>
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <!-- PeerJS CDN -->
   <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
   <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; }
+    * { box-sizing:border-box; margin:0; padding:0; }
     body {
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      background: linear-gradient(135deg, #667eea, #764ba2);
-      min-height: 100vh;
-      display: flex;
-      justify-content: center;
-      align-items: center;
-      padding: 16px;
+      font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+      background:linear-gradient(135deg,#667eea,#764ba2);
+      min-height:100vh; display:flex; justify-content:center; align-items:center; padding:16px;
     }
-    .wrap {
-      background: #fff;
-      border-radius: 16px;
-      padding: 20px;
-      max-width: 480px;
-      width: 100%;
-      box-shadow: 0 12px 30px rgba(0,0,0,0.2);
+    .box {
+      background:#fff; border-radius:16px; padding:18px; width:100%; max-width:460px;
+      box-shadow:0 12px 30px rgba(0,0,0,0.2);
     }
-    h1 {
-      text-align: center;
-      margin-bottom: 10px;
-      font-size: 22px;
+    h1 { font-size:20px; text-align:center; margin-bottom:8px; }
+    #status { text-align:center; font-size:14px; color:#555; margin-bottom:8px; }
+    #myIdBox {
+      background:#f5f5f5; padding:8px; border-radius:8px; font-size:13px;
+      margin-bottom:8px; word-break:break-all;
     }
-    #status {
-      text-align: center;
-      font-size: 14px;
-      color: #666;
-      margin-bottom: 10px;
-    }
-    #myIdBox, #friendBox {
-      background: #f5f5f5;
-      padding: 10px;
-      border-radius: 8px;
-      margin-bottom: 10px;
-      font-size: 14px;
-      word-break: break-all;
-    }
-    label {
-      display: block;
-      font-size: 14px;
-      margin-bottom: 4px;
-    }
+    label { font-size:13px; margin-bottom:3px; display:block; }
     input[type="text"] {
-      width: 100%;
-      padding: 8px 10px;
-      border-radius: 6px;
-      border: 1px solid #ccc;
-      margin-bottom: 8px;
-      font-size: 14px;
+      width:100%; padding:7px 9px; border-radius:6px; border:1px solid #ccc;
+      font-size:13px; margin-bottom:6px;
     }
     button {
-      padding: 8px 14px;
-      border-radius: 6px;
-      border: none;
-      background: #667eea;
-      color: #fff;
-      font-size: 14px;
-      cursor: pointer;
+      padding:7px 12px; border-radius:6px; border:none; background:#667eea;
+      color:#fff; font-size:13px; cursor:pointer;
     }
-    button:disabled {
-      background: #999;
-      cursor: default;
-    }
+    button:disabled { background:#999; cursor:default; }
     #messages {
-      border: 1px solid #eee;
-      border-radius: 8px;
-      padding: 10px;
-      height: 260px;
-      overflow-y: auto;
-      font-size: 14px;
-      margin-top: 10px;
-      margin-bottom: 10px;
-      background: #fafafa;
+      margin-top:8px; margin-bottom:8px; height:230px; overflow-y:auto;
+      border-radius:8px; border:1px solid #eee; padding:8px; font-size:13px; background:#fafafa;
     }
-    .msg { margin-bottom: 6px; }
-    .me strong { color: #2b6cb0; }
-    .them strong { color: #d53f8c; }
-    .sys { color: #666; font-style: italic; }
-    #inputRow {
-      display: flex;
-      gap: 6px;
-      margin-top: 4px;
-    }
-    #text {
-      flex: 1;
-      padding: 8px 10px;
-      border-radius: 6px;
-      border: 1px solid #ccc;
-      font-size: 14px;
-    }
+    .msg { margin-bottom:5px; }
+    .me strong { color:#2b6cb0; }
+    .them strong { color:#d53f8c; }
+    .sys { color:#666; font-style:italic; }
+    #row { display:flex; gap:6px; }
+    #text { flex:1; padding:7px 9px; border-radius:6px; border:1px solid #ccc; font-size:13px; }
   </style>
 </head>
 <body>
-  <div class="wrap">
+  <div class="box">
     <h1>💬 Kétfős privát chat</h1>
     <div id="status">Kapcsolódás a PeerJS szerverhez...</div>
 
     <div id="myIdBox">
-      Saját azonosítód: <span id="myId">–</span>
-      <br />Ezt **küldd el a barátodnak**, vagy használd a lenti linket.
+      Saját azonosítód: <span id="myId">–</span><br />
+      Ezt az ID-t küldd el a barátodnak.
     </div>
 
-    <div id="friendBox">
-      <label>Barát azonosítója (amit ő küld neked):</label>
-      <input id="friendInput" type="text" placeholder="Ide írd be a barát ID-ját" />
-      <button id="connectBtn">Csatlakozás ehhez az ID-hoz</button>
+    <div>
+      <label>Barát azonosítója:</label>
+      <input id="friend" type="text" placeholder="Ide írd a barát ID-ját" />
+      <button id="connectBtn">Csatlakozás</button>
     </div>
 
     <div id="messages"></div>
 
-    <div id="inputRow">
-      <input id="text" type="text" placeholder="Írd ide az üzeneted..." />
+    <div id="row">
+      <input id="text" type="text" placeholder="Üzenet..." />
       <button id="sendBtn" disabled>Küldés</button>
     </div>
   </div>
 
   <script>
-    // PeerJS objektum (PeerServer Cloud-hoz csatlakozik automatikusan)
-    const peer = new Peer();
-
+    const peer = new Peer(); // PeerJS cloud
     const statusEl = document.getElementById("status");
     const myIdEl = document.getElementById("myId");
-    const friendInput = document.getElementById("friendInput");
+    const friendEl = document.getElementById("friend");
     const connectBtn = document.getElementById("connectBtn");
     const messagesEl = document.getElementById("messages");
     const textEl = document.getElementById("text");
@@ -138,85 +81,78 @@
     let conn = null;
 
     function addMsg(text, type) {
-      const div = document.createElement("div");
-      div.className = "msg " + type;
-      if (type === "me") {
-        div.innerHTML = "<strong>Te:</strong> " + text;
-      } else if (type === "them") {
-        div.innerHTML = "<strong>Barát:</strong> " + text;
-      } else {
-        div.classList.add("sys");
-        div.textContent = text;
-      }
-      messagesEl.appendChild(div);
+      const d = document.createElement("div");
+      d.className = "msg " + type;
+      if (type === "me") d.innerHTML = "<strong>Te:</strong> " + text;
+      else if (type === "them") d.innerHTML = "<strong>Barát:</strong> " + text;
+      else { d.classList.add("sys"); d.textContent = text; }
+      messagesEl.appendChild(d);
       messagesEl.scrollTop = messagesEl.scrollHeight;
     }
 
-    // Ha kész a saját ID
-    peer.on("open", (id) => {
+    peer.on("open", id => {
       myIdEl.textContent = id;
-      statusEl.textContent = "Másold ki ezt az azonosítót, és küldd el a barátodnak.";
+      statusEl.textContent = "Másold ki ezt az ID-t, és küldd el a barátodnak.";
     });
 
-    // Ha valaki kapcsolódik hozzád
-    peer.on("connection", (c) => {
-      if (conn) {
-        c.close();
-        return;
-      }
+    // ha valaki hozzád csatlakozik
+    peer.on("connection", c => {
+      if (conn) { c.close(); return; }
       conn = c;
-      setupConnection();
+      setupConn(false);
     });
 
-    // Ha te csatlakozol a baráthoz
+    // te csatlakozol a baráthoz
     connectBtn.onclick = () => {
-      const friendId = friendInput.value.trim();
-      if (!friendId) return;
-      if (conn) {
-        conn.close();
-      }
-      conn = peer.connect(friendId);
-      setupConnection(true);
+      const fid = friendEl.value.trim();
+      if (!fid) return;
+      conn = peer.connect(fid);
+      setupConn(true);
     };
 
-    function setupConnection(initiator = false) {
-      statusEl.textContent = "Kapcsolódva! Most már küldhettek üzeneteket.";
-      sendBtn.disabled = false;
-
+    function setupConn(initiator) {
       addMsg(
-        initiator
-          ? "Kapcsolódtál a barátodhoz."
-          : "A barátod kapcsolódott hozzád.",
+        initiator ? "Csatlakozás kezdeményezve..." : "A barátod csatlakozott hozzád.",
         "sys"
       );
 
-      conn.on("data", (data) => {
+      conn.on("open", () => {
+        statusEl.textContent = "Kapcsolódva. Most már küldhettek üzeneteket.";
+        sendBtn.disabled = false;
+        addMsg("A kapcsolat megnyílt.", "sys");
+      });
+
+      conn.on("data", data => {
         addMsg(String(data), "them");
       });
 
       conn.on("close", () => {
-        addMsg("A kapcsolat megszakadt.", "sys");
         sendBtn.disabled = true;
+        addMsg("A kapcsolat megszakadt.", "sys");
+      });
+
+      conn.on("error", err => {
+        addMsg("Hiba: " + err, "sys");
       });
     }
 
-    // Üzenet küldése
     sendBtn.onclick = () => {
-      const text = textEl.value.trim();
-      if (!text || !conn || conn.open === false) return;
-      conn.send(text);
-      addMsg(text, "me");
+      const txt = textEl.value.trim();
+      if (!txt || !conn || !conn.open) return;
+      conn.send(txt);
+      addMsg(txt, "me");
       textEl.value = "";
     };
 
-    textEl.addEventListener("keypress", (e) => {
+    textEl.addEventListener("keypress", e => {
       if (e.key === "Enter") sendBtn.onclick();
     });
 
-    peer.on("error", (err) => {
+    peer.on("error", err => {
       console.error(err);
-      statusEl.textContent = "Hiba: " + err.type;
+      statusEl.textContent = "Peer hiba: " + err.type;
     });
   </script>
 </body>
 </html>
+
